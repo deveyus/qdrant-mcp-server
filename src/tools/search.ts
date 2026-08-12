@@ -29,7 +29,7 @@ export function registerSearchTools(server: McpServer, deps: SearchToolDependenc
         "Search for documents using natural language queries. Returns the most semantically similar documents.",
       inputSchema: schemas.SemanticSearchSchema,
     },
-    withToolLogging("semantic_search", async ({ collection, query, limit, filter }) => {
+    withToolLogging("semantic_search", async ({ collection, query, limit, filter, recency }) => {
       log.info(
         {
           tool: "semantic_search",
@@ -56,7 +56,7 @@ export function registerSearchTools(server: McpServer, deps: SearchToolDependenc
       const { embedding } = await embeddings.embed(query);
 
       // Search
-      const results = await qdrant.search(collection, embedding, limit || 5, filter);
+      const results = await qdrant.search(collection, embedding, limit || 5, filter, recency);
 
       return {
         content: [{ type: "text", text: JSON.stringify(results, null, 2) }],
@@ -73,7 +73,7 @@ export function registerSearchTools(server: McpServer, deps: SearchToolDependenc
         "Perform hybrid search combining semantic vector search with keyword search using BM25. This provides better results by combining the strengths of both approaches. The collection must be created with enableHybrid set to true.",
       inputSchema: schemas.HybridSearchSchema,
     },
-    withToolLogging("hybrid_search", async ({ collection, query, limit, filter }) => {
+    withToolLogging("hybrid_search", async ({ collection, query, limit, filter, recency }) => {
       log.info({ tool: "hybrid_search", collection, query: query.substring(0, 80) }, "Tool called");
       // Check if collection exists
       const exists = await qdrant.collectionExists(collection);
@@ -116,7 +116,9 @@ export function registerSearchTools(server: McpServer, deps: SearchToolDependenc
         embedding,
         sparseVector,
         limit || 5,
-        filter
+        filter,
+        0.7,
+        recency
       );
 
       return {

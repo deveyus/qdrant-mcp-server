@@ -53,11 +53,25 @@ export const DeleteDocumentsSchema = {
 };
 
 // Search schemas
+const RecencySchema = z
+  .object({
+    field: z
+      .string()
+      .describe("Payload key holding an ISO datetime used for the decay (e.g. 'date')"),
+    halfLifeDays: z
+      .number()
+      .default(90)
+      .describe("Days until the decay term reaches its midpoint"),
+    weight: z.number().default(0.5).describe("Relative weight of the recency term"),
+  })
+  .describe("Optional recency scoring: boost fresh points using exp_decay on a datetime field");
+
 export const SemanticSearchSchema = {
   collection: z.string().describe("Name of the collection to search"),
   query: z.string().describe("Search query text"),
   limit: z.number().optional().describe("Maximum number of results (default: 5)"),
   filter: z.record(z.string(), z.any()).optional().describe("Optional metadata filter"),
+  recency: RecencySchema.optional(),
 };
 
 export const HybridSearchSchema = {
@@ -65,6 +79,7 @@ export const HybridSearchSchema = {
   query: z.string().describe("Search query text"),
   limit: z.number().optional().describe("Maximum number of results (default: 5)"),
   filter: z.record(z.string(), z.any()).optional().describe("Optional metadata filter"),
+  recency: RecencySchema.optional(),
 };
 
 // Code indexing schemas

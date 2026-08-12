@@ -21,6 +21,30 @@ export interface SparseVector {
   values: number[];
 }
 
+export interface RecencyConfig {
+  field: string;
+  halfLifeDays: number;
+  weight: number;
+}
+
+export function buildRecencyFormula(
+  recency: RecencyConfig,
+  now: Date
+): { sum: any[] } {
+  const scaleSeconds = recency.halfLifeDays * 86400;
+  const decayTerm = {
+    exp_decay: {
+      x: { datetime_key: recency.field },
+      target: { datetime: now.toISOString() },
+      scale: scaleSeconds,
+      midpoint: 0.5,
+    },
+  };
+  return {
+    sum: ["$score", { mult: [recency.weight, decayTerm] }],
+  };
+}
+
 export class QdrantManager {
   private log = logger.child({ component: "qdrant" });
   private client: QdrantClient;
@@ -167,7 +191,8 @@ export class QdrantManager {
     collectionName: string,
     vector: number[],
     limit: number = 5,
-    filter?: Record<string, any>
+    filter?: Record<string, any>,
+    recency?: RecencyConfig
   ): Promise<SearchResult[]> {
     this.log.debug({ collection: collectionName, limit }, "search");
     // Convert simple key-value filter to Qdrant filter format
@@ -193,8 +218,32 @@ export class QdrantManager {
     // Check if collection uses named vectors (hybrid mode)
     const collectionInfo = await this.getCollectionInfo(collectionName);
 
+    const vectorInput = collectionInfo.hybridEnabled ? { name: "dense", vector } : vector;
+
+    if (recency) {
+      // Rescore a dense prefetch with a formula that adds a recency decay term.
+      const prefetchLimit = Math.max(20, limit * 4);
+      const results = await this.client.query(collectionName, {
+        prefetch: {
+          query: vectorInput,
+          limit: prefetchLimit,
+          filter: qdrantFilter,
+        },
+        query: {
+          formula: buildRecencyFormula(recency, new Date()),
+        },
+        limit: limit,
+        with_payload: true,
+      });
+      return results.points.map((result: any) => ({
+        id: result.id,
+        score: result.score,
+        payload: result.payload || undefined,
+      }));
+    }
+
     const results = await this.client.search(collectionName, {
-      vector: collectionInfo.hybridEnabled ? { name: "dense", vector } : vector,
+      vector: vectorInput,
       limit,
       filter: qdrantFilter,
     });
@@ -262,7 +311,8 @@ export class QdrantManager {
     sparseVector: SparseVector,
     limit: number = 5,
     filter?: Record<string, any>,
-    _semanticWeight: number = 0.7
+    _semanticWeight: number = 0.7,
+    recency?: RecencyConfig
   ): Promise<SearchResult[]> {
     this.log.debug({ collection: collectionName, limit }, "hybridSearch");
     // Convert simple key-value filter to Qdrant filter format
@@ -285,6 +335,42 @@ export class QdrantManager {
     const prefetchLimit = Math.max(20, limit * 4);
 
     try {
+      if (recency) {
+        // Fuse dense + sparse with RRF inside a nested prefetch, then rescore
+        // the fused scores with a recency decay formula.
+        const results = await this.client.query(collectionName, {
+          prefetch: {
+            prefetch: [
+              {
+                query: denseVector,
+                using: "dense",
+                limit: prefetchLimit,
+                filter: qdrantFilter,
+              },
+              {
+                query: sparseVector,
+                using: "text",
+                limit: prefetchLimit,
+                filter: qdrantFilter,
+              },
+            ],
+            query: { rrf: {} },
+            limit: prefetchLimit,
+          },
+          query: {
+            formula: buildRecencyFormula(recency, new Date()),
+          },
+          limit: limit,
+          with_payload: true,
+        });
+
+        return results.points.map((result: any) => ({
+          id: result.id,
+          score: result.score,
+          payload: result.payload || undefined,
+        }));
+      }
+
       const results = await this.client.query(collectionName, {
         prefetch: [
           {
