@@ -13,6 +13,13 @@
 
 A Model Context Protocol (MCP) server providing semantic search capabilities using Qdrant vector database with multiple embedding providers.
 
+> **⚠️ MANDATORY — READ [AGENTS.md](AGENTS.md) FOR SETUP.** Do not configure,
+> build, run, or connect this server to an AI agent before reading `AGENTS.md`.
+> It contains the build prerequisites, the OpenCode/Claude registration steps,
+> environment variable requirements, and conventions that override this README
+> where they conflict. Setup instructions here are summary; `AGENTS.md` is the
+> source of truth.
+
 ## Fork Changes
 
 All credit for the MCP server itself goes to upstream (see License section below).
