@@ -688,4 +688,6 @@ The code vectorization feature is inspired by and builds upon concepts from the 
 
 ## License
 
-MIT - see [LICENSE](LICENSE) file.
+MIT - see [LICENSE](LICENSE) file. Upstream code is © 2025 Martin Halder and
+contributors, and remains theirs. The fork additions (recency scoring, described
+under [Fork Changes](#fork-changes)) are released under the same MIT terms.
