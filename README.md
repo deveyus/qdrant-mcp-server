@@ -1,9 +1,54 @@
 # Qdrant MCP Server
 
+> **Fork notice.** This repository is a fork of
+> [`mhalder/qdrant-mcp-server`](https://github.com/mhalder/qdrant-mcp-server),
+> the Qdrant Model Context Protocol server. The upstream project is written and
+> maintained by **Martin Halder and contributors** and released under the
+> [MIT License](LICENSE) (© 2025). Every feature, line of code, and section of
+> this README not marked as a fork addition belongs to them. This fork is kept
+> tracking `origin/main` so upstream updates stay visible.
+
 [![CI](https://github.com/mhalder/qdrant-mcp-server/actions/workflows/ci.yml/badge.svg)](https://github.com/mhalder/qdrant-mcp-server/actions/workflows/ci.yml)
 [![codecov](https://codecov.io/gh/mhalder/qdrant-mcp-server/branch/main/graph/badge.svg)](https://codecov.io/gh/mhalder/qdrant-mcp-server)
 
 A Model Context Protocol (MCP) server providing semantic search capabilities using Qdrant vector database with multiple embedding providers.
+
+## Fork Changes
+
+All credit for the MCP server itself goes to upstream (see License section below).
+This fork adds exactly one code change on top of `origin/main`, carried on the
+`recency-boost` branch:
+
+### Time-based recency scoring for `semantic_search` and `hybrid_search`
+
+Upstream ranks search results purely by vector similarity. This fork optionally
+rescores candidates so fresh documents surface ahead of older near-duplicates,
+using Qdrant's `exp_decay` formula on a datetime payload field.
+
+Both search tools accept a new optional `recency` parameter:
+
+- `recency.field` — payload key holding an ISO datetime used for the decay (e.g. `'date'`)
+- `recency.halfLifeDays` — days until the decay term reaches its midpoint (default `90`)
+- `recency.weight` — relative weight of the recency term (default `0.5`)
+
+The final score is `score + weight × exp_decay(field, now, halfLifeDays)`, computed
+inside Qdrant via a formula query over a prefetched candidate set. Example:
+
+```json
+{
+  "collection": "notes",
+  "query": "machine learning",
+  "recency": { "field": "date", "halfLifeDays": 30, "weight": 0.3 }
+}
+```
+
+Implementation notes:
+
+- Dense search rescore path lives in `src/qdrant/client.ts`
+  (`buildRecencyFormula`, `QdrantManager#search`).
+- Hybrid search fuses dense + sparse with RRF inside a nested prefetch, then
+  rescopes with the same formula (`QdrantManager#hybridSearch`).
+- Schema wiring is in `src/tools/schemas.ts`; tool plumbing in `src/tools/search.ts`.
 
 ## Features
 
