@@ -182,6 +182,49 @@ Restart after making changes.
 
 See [Advanced Configuration](#advanced-configuration) section below for all options.
 
+#### OpenCode Setup (stdio transport)
+
+Register the server in `opencode.json` (project or `~/.config/opencode/opencode.json`):
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "qdrant": {
+      "type": "local",
+      "command": ["node", "/path/to/qdrant-mcp-server/build/index.js"],
+      "enabled": true,
+      "environment": {
+        "QDRANT_URL": "http://localhost:6333",
+        "EMBEDDING_PROVIDER": "ollama"
+      }
+    }
+  }
+}
+```
+
+`command` must be an array of strings. `environment` supplies the variables
+documented under [Advanced Configuration](#advanced-configuration). Restart
+opencode after saving the config.
+
+**Permission rules:** By default opencode prompts before each MCP tool call.
+Grant the search tools auto-approval and keep write tools ask/deny:
+
+```json
+{
+  "permission": {
+    "qdrant_semantic_search": "allow",
+    "qdrant_hybrid_search": "allow",
+    "qdrant_create_collection": "ask",
+    "qdrant_add_documents": "ask",
+    "qdrant_delete_documents": "ask"
+  }
+}
+```
+
+This fork adds an optional `recency` parameter to `semantic_search` and
+`hybrid_search`; see [Fork Changes](#fork-changes).
+
 ## Tools
 
 ### Collection Management
